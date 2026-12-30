@@ -8,10 +8,11 @@
 namespace WN::Config {
 
 inline constexpr wchar_t kAppTitle[] = L"WSA-Next";
-// Major.minor.patch, compared field by field (core/Update.h) and as WSA-Next Setup's ProductVersion
-// (Windows Installer compares three fields, the third at most 65535): every published build of
-// WSA-Next.exe raises the patch number, or the update does not reach anyone.
-inline constexpr wchar_t kAppVersion[] = L"0.6.7";
+// Major.minor.patch, with a fourth number when needed, compared field by field (core/Update.h): every
+// published build of WSA-Next.exe raises it, or the update does not reach anyone. WSA-Next Setup's
+// ProductVersion has the first three (Windows Installer compares no more, the third at most 65535), and
+// Setup also replaces an installed version with the same three.
+inline constexpr wchar_t kAppVersion[] = L"0.6.7.1";
 inline constexpr wchar_t kCopyright[] = L"© 2026 Marek Wesołowski - wesmar";
 inline constexpr wchar_t kExeName[] = L"WSA-Next.exe";
 inline constexpr wchar_t kRegKey[] = L"Software\\KVC\\WSA-Next";

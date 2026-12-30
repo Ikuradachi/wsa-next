@@ -9,9 +9,15 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 ## WSA-Next, the Windows app
 
+### 0.6.7.1 (2026-12-31)
+
+With Android `15.0.20261231`.
+
+- **One version for every PC again** - 0.6.7 was for Windows on ARM only. x64, Windows on ARM and Windows 10 now have the same number, and so does the Android image. The Windows app is the same as in 0.6.7, what changed is in the image below.
+
 ### 0.6.7 (2026-12-30)
 
-For Windows on ARM, with Android `15.0.20261230.3`. On x64 the current version is 0.6.6.
+For Windows on ARM, with Android `15.0.20261230.3`.
 
 - **32-bit ARM apps on Windows on ARM, where the processor runs them** - discussion #24. Older apps with 32-bit ARM code only can run on a Snapdragon 8cx: turn on **Android › Performance and graphics › 32-bit ARM apps**, or run `WSA-Next.exe arm32 on`. It is off by default and experimental. A Snapdragon X has no 32-bit mode, so the menu item is grey there and Android runs as it did. If Android does not finish two starts in a row with it on, it goes back to 64-bit apps and WSA-Next tells you.
 - **Installing an app with 32-bit ARM code only** now says which switch it needs, on a PC that can run it.
@@ -374,6 +380,14 @@ With Android `15.0.20261207`.
 - **`uninstall` waits for WSA-Next Setup** when removing the MSI.
 
 ## Android 15 image
+
+### 15.0.20261231 (2026-12-31)
+
+For x64 and Windows on ARM. x64 also gets the first three changes of 15.0.20261230.3 with it.
+
+- **OpenGL ES 3.1 looks for the right driver on a Snapdragon X** - discussion #24, noticed by @Merlinox95, whose report showed the cause. In 15.0.20261230.3 I put the graphics card's own Vulkan driver first in the list, and on a Snapdragon X that changed nothing: Android stayed at 3.0. Direct3D and Dozen give that card the vendor ID `0x4D4F4351`, Qualcomm's own Vulkan driver gives it `0x5143`, and ANGLE looked for the ID it had from Direct3D. It now goes by the LUID, the number Windows itself gives a graphics card, which is the same in all three. I repeated the case on an Intel Arc 140V with a driver that reports Qualcomm's ID. Whether Qualcomm's driver takes WSA's textures is something only a real Snapdragon can tell, so a report from one is welcome.
+- **OpenGL ES 3.1 is tried out at every start** - with **OpenGL ES 3.1 (experimental)** on, Vulkan first draws two small pictures into a texture shared the way WSA shares them, and Direct3D 11 reads back every pixel. If a picture doesn't arrive, Android uses Direct3D 11 and OpenGL ES 3.0. `opengl-es-3.1.txt` in `LocalState\diagnostics` now has the result, and what each Vulkan driver of the PC can do.
+- **Clicks reach a game in a window again when something hidden lies over it** - issue #298 by @glassedguy-spec, who sent the logs. A hidden menu drawn over a game can be a window with no width. In a window on the desktop, Android 15 gave it the whole area of the game to touch, so it got every click, and in full screen everything worked. A window without a size takes no touches now. I found it with a small test app of my own, I have not run the game itself.
 
 ### 15.0.20261230.3 (2026-12-30)
 
