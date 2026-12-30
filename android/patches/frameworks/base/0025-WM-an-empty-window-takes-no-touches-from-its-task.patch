@@ -1,0 +1,28 @@
+WM: an empty window takes no touches from the task under it.
+
+A floating menu inside a game can be a window of its own that wraps its content.
+With the content hidden it is 0 px wide. On a phone such a window gets no
+touches. In a freeform task the touchable region of a window is the bounds of
+its surface, and a surface without a buffer has the bounds of its parent: the
+empty window took every click in the game, and only full screen helped (#298).
+
+A window without a width or height keeps the touchable region of its frame,
+which is empty too. A modal window still takes the touches of the whole task,
+as it does on a phone. Android 13 did not use the surface bounds in freeform.
+
+diff --git a/services/core/java/com/android/server/wm/InputMonitor.java b/services/core/java/com/android/server/wm/InputMonitor.java
+index 16e88a3..7b2fee1 100644
+--- a/services/core/java/com/android/server/wm/InputMonitor.java
++++ b/services/core/java/com/android/server/wm/InputMonitor.java
+@@ -304,7 +304,10 @@ final class InputMonitor {
+                 // windows, and so ensure this flag is set so that the input crop always reflects
+                 // the surface hierarchy. However, we only want to set this when the client did
+                 // not already provide a touchable region, so that we don't ignore the one provided.
+-                if (w.mTouchableInsets != TOUCHABLE_INSETS_REGION) {
++                // WSA-Next: nor for a window without a width or height. It never gets a buffer, and
++                // SurfaceFlinger takes the bounds of its parent then, the whole task (#298).
++                if (w.mTouchableInsets != TOUCHABLE_INSETS_REGION
++                        && (w.mAttrs.isModal() || !w.getFrame().isEmpty())) {
+                     useSurfaceBoundsAsTouchRegion = true;
+                 }
+ 
