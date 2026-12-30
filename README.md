@@ -1855,14 +1855,17 @@ are tested:
   Android on 3.0. gfxstream shares them by KMT handles, which NVIDIA's driver imports and Intel's
   refuses: until 0.6.4 an Intel GPU stayed on 3.0, except an Arc 140V while OBS Studio's capture
   library was loaded. Intel's driver does take NT handles, so from 0.6.5 the textures get those
-  there, and since 0.6.7 only there. gfxstream and WsaClient know nothing of it: ANGLE answers the three Direct3D methods they
-  use for sharing, for these textures alone. Checked on an Arc 140V, a UHD 630 and a GTX 1650.
-  Dozen, Microsoft's Vulkan on Direct3D 12, can list the same GPU a second time, ahead of its own
-  driver, and ANGLE gives no more than OpenGL ES 2.0 on it (discussion #24). Since 0.6.7 the GPU's
-  own driver goes first, and with a Vulkan driver that offers less than 3.1 Android uses Direct3D 11
-  and 3.0. Which
-  driver was used, and why 3.1 is on or off, is in `LocalState\diagnostics\opengl-es-3.1.txt` in
-  WSA's package folder, next to the logs.
+  there. gfxstream and WsaClient know nothing of it: ANGLE answers the three Direct3D methods they
+  use for sharing, for these textures alone. Since 0.6.7.1 every start tries it out first: Vulkan
+  draws two pictures into such a texture, a second Direct3D 11 device reads every pixel, and the
+  kind of handle that passes is used, on any GPU. If none does, Android uses Direct3D 11 and 3.0.
+  Checked on an Arc 140V, a UHD 630 and a GTX 1650.
+  Dozen, Microsoft's Vulkan on Direct3D 12, can list the same GPU a second time, and ANGLE gives
+  no more than OpenGL ES 2.0 on it (discussion #24). Since 0.6.7.1 ANGLE finds the GPU's own driver
+  by the LUID Windows gives the GPU, because a Snapdragon X has one vendor ID in Direct3D and another
+  in Qualcomm's Vulkan driver. With a Vulkan driver that offers less than 3.1 Android uses
+  Direct3D 11 and 3.0. Which driver was used, what every driver of the PC can do, and why 3.1 is on
+  or off, is in `LocalState\diagnostics\opengl-es-3.1.txt` in WSA's package folder, next to the logs.
 * **Vulkan 1.2 for Android apps.** WSA's Vulkan driver setting (`HKCU\Software\Microsoft\WSA`
   `VulkanDriver`) is set to Direct3D 12, which runs Android's Vulkan on Dozen. WSA 2407's own
   Dozen crashed in current apps; Mesa 26.3.1's Dozen with
