@@ -18,3 +18,42 @@
     patch   0x2bb40
     ret
     end_patch
+
+/* 3. NetConsomme's options. rcx points to them: +0x2c gateway, +0x30 the PC's address (network
+   byte order), +0x3a its hardware address. */
+    symbol  next_option, 0xe7e80
+    symbol  bad_address, 0xe8336
+    symbol  check_gateway, 0xeaac2
+    symbol  own_gateway, 0xeb272
+
+    /* gateway_ip */
+    patch   0xe7c3a
+    mov     [rcx + 0x2c], eax
+    jmp     check_gateway               /* was jmp next_option */
+    end_patch
+
+    /* client_mac: the address is in bits 8 to 55 of rax */
+    patch   0xe7ee4
+    shl     rax, 8                      /* was the same with a mask in rcx, 9 bytes longer */
+    shr     rax, 16
+    mov     rcx, [rbp + 0x58]
+    cmp     rcx, [rbp + 0x60]
+    jne     bad_address
+    test    rax, rax
+    je      next_option                 /* zeros: the device keeps its own address */
+    .nops   4
+    end_patch
+
+    /* free bytes between two functions */
+    patch   0xeaac2
+    cmp     eax, [rcx + 0x30]
+    je      own_gateway
+    jmp     next_option
+    end_patch
+
+    /* free bytes between two functions. The address is odd: .1 becomes .2, .3 also .2, .5 .6 */
+    patch   0xeb272
+    and     byte ptr [rcx + 0x2f], 0xfe
+    or      byte ptr [rcx + 0x2f], 2
+    jmp     next_option
+    end_patch

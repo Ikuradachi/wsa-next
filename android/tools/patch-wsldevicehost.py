@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # WSA-Next © 2026 Marek Wesołowski - wesmar
-# Fixes two faults of Microsoft's wsldevicehost.dll (WSA 2407, x64 and ARM64) that stop Android's
+# Fixes three faults of Microsoft's wsldevicehost.dll (WSA 2407, x64 and ARM64) that stop Android's
 # picture and network or damage files. Patches the file in place.
 #
 # The library runs the VM's virtio devices: in WsaClient the graphics card, in a DllHost COM
@@ -59,6 +59,24 @@
 # Microsoft's cache: files 400 to 600 MB/s instead of 85 to 90, a round trip to the graphics card
 # 100 instead of 160 microseconds.
 #
+# 3. No network when Windows goes online through a TUN adapter (issue #330 by @Chuhe2333)
+#
+# With Local network access on, Android's eth0 is a copy of the Windows adapter with the default
+# route. wslcore.dll writes it down when WSA starts, as "client_ip=...;client_mac=...;gateway_ip=...",
+# and the network device here reads that text. A proxy or VPN that works as a TUN adapter breaks two
+# of the values:
+#
+#   - client_mac: such an adapter has no hardware address. Windows gives the length 0 and six bytes
+#     of zeros, and wslcore.dll does not look at the length. Linux does not bring up a card whose
+#     address is all zeros (eth_validate_addr), so eth0 stays down and DHCP never starts. Zeros are
+#     left out now, and the device keeps the address it has without this option;
+#   - gateway_ip: wslcore.dll asks Windows for the adapters without their gateways and takes the
+#     first address of the subnet. TUN adapters often have that address themselves (198.18.0.1/30,
+#     172.19.0.1/30), and Android cannot have its own address as the gateway. The gateway gets a
+#     neighbor of the address then, .2 for .1. Any other address of the subnet will do: the device
+#     answers for the gateway itself, and Windows makes the connections. wslcore.dll always writes
+#     client_ip before gateway_ip, so the two can be compared here.
+#
 # Usage: patch-wsldevicehost.py <wsldevicehost.dll>
 # A file this script already patched is left as it is; any other file (another WSA version) stops
 # with an error, so that a new package is looked at before it ships.
@@ -74,12 +92,20 @@ CODE_X64 = {
     0x1FFC4: "ba80000000",      # mov edx, 0x80
     0x21B0F: "0f84e4000000",    # je 0x21bf9
     0x2BB40: "554889e55d",      # push rbp / mov rbp, rsp / pop rbp (jmp DebugBreak)
+    0xE7C3A: "89412ce93e020000",  # mov [rcx+0x2c], eax / jmp 0xe7e80
+    0xE7EE4: "48b900ffffffffffff004821c848c1e808488b4d58483b4d600f8533040000",
+    0xEAAC2: "cc" * 14,         # between two functions
+    0xEB272: "cc" * 13,         # between two functions
 }
 CODE_ARM64 = {
     0x218E4: "00108052",        # mov w0, #0x80
     0x2350C: "680700b4",        # cbz x8, 0x235f8
     0x2D2E0: "fd7bbfa9",        # stp x29, x30, [sp, #-16]! (b DebugBreak)
     0x30620: "fd7bbfa9",
+    0xEC628: "282d00b96f000014",  # str w8, [x9, #0x2c] / b 0xec7e8
+    0xEC84C: "09fd60d3ea0b40f948a103b8497d0079",  # lsr / ldr / stur / strh
+    0x122768: "00" * 24,        # between two functions
+    0x1228CC: "00" * 12,        # between two functions
 }
 
 
@@ -95,13 +121,13 @@ KNOWN = {
     # x64, MicrosoftCorporationII.WindowsSubsystemForAndroid 2407.40000.4.0
     "baff0e2654817db224e00268e1b2e637871901678fcedadfb79b164ce0462544": (
         "x64",
-        "53e1b046751567975c9c5b3cb41355c210e529c953b1c44226360f8c95eedfab",
+        "92c5836abbbe7392158a4508a7317da49c7bca6edb45268dff6cbafc0221d544",
         lambda: code("wsldevicehost-x64.S", "x86_64", CODE_X64),
     ),
     # ARM64, the same version
     "72447f6cdbde34e9f9767ed45aa78c2d3d6f5d0b4089e4389c73c5cf68d86cc4": (
         "ARM64",
-        "a6ad46139e6ae1f57ece680f9d5e4581939f54abc54aee3603e53fd742de2c72",
+        "57196b7edd12247e0fa2042c0ac74e75ad8cf5fa97a31ab1a90e7f8253460aa1",
         lambda: code("wsldevicehost-arm64.S", "aarch64", CODE_ARM64),
     ),
 }
@@ -148,7 +174,7 @@ def main() -> int:
         print(f"wsldevicehost: unexpected result {after}", file=sys.stderr)
         return 1
     open(path, "wb").write(result)
-    print(f"wsldevicehost: {path} patched ({arch}: no stale windows into guest memory, virtiofs corruption no longer ends the device host)")
+    print(f"wsldevicehost: {path} patched ({arch}: no stale windows into guest memory, virtiofs corruption no longer ends the device host, network behind a TUN adapter)")
     return 0
 
 

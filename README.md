@@ -966,6 +966,23 @@ the shared folders went from 85 to 90 MB/s to 400 to 600, a round trip to the gr
 160 to 100 microseconds, and the network is as fast as it was. Android still gives its free memory
 back to Windows.
 
+#### Android is online behind a TUN proxy or VPN
+
+With **Local network access** on, Android's `eth0` is a copy of the Windows adapter with the default
+route. Microsoft's `wslcore.dll` writes it down when WSA starts, and the network device in
+`wsldevicehost.dll` reads it. A proxy or VPN that works as a TUN adapter broke two of the values
+(#330):
+
+* the hardware address. A TUN adapter has none, Windows gives a length of 0 and six bytes of zeros,
+  and the length was not looked at. Linux does not bring up a card whose address is all zeros, so
+  DHCP never started. Now the device keeps its own address in that case;
+* the gateway. WSA takes the first address of the subnet, and a TUN adapter often has that one
+  itself, `198.18.0.1/30` for example, so Android had its own address as the gateway. It gets
+  another address of the subnet then. The device answers for the gateway itself and Windows makes
+  the connections, so any other address will do.
+
+Both are in `android/tools/patch-wsldevicehost.py`.
+
 #### An app no longer inherits the graphics of a closed one
 
 WSA's graphics host on Windows (`gfxstream_backend.dll` in WsaClient) knows an Android process by
@@ -1769,8 +1786,9 @@ android/                      everything that builds the Android images
                               kernel gives, faults of SIMD loads and stores for the app's handler,
                               room for translated code outside the 1 GB window (#323)
     patch-wsldevicehost.py    WSA's device host no longer looks at memory Android has given back,
-                              which froze picture and network and damaged files, and no longer
-                              ends itself on a virtiofs request it cannot read
+                              which froze picture and network and damaged files, no longer ends
+                              itself on a virtiofs request it cannot read, and gives Android a
+                              network behind a TUN proxy or VPN (#330)
     patch-libstagefrighthw.py  x64 OMX HEVC: native chroma layout and coded size (#186, #187)
     patch-wsacodecs.py        hardware video keeps its full picture when its size changes (#189),
                               interlaced TV no longer stops Android (#287)
@@ -1991,10 +2009,10 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 | WSA's 32-bit video decoder | `libstagefrighthw.so`: i386 assembly | 218 instructions in 13 places |
 | WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 52 instructions in 2 places |
 | WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 144 instructions in 14 places on x64, 106 in 10 on ARM64 |
-| WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 3 instructions in 3 places on x64, 4 in 4 on ARM64 |
+| WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 19 instructions in 7 places on x64, 19 in 8 on ARM64 |
 | WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 212 instructions in 14 places on x64, 201 in 21 on ARM64 |
 
-The assembly sources come to 2180 instructions in 146 places (counted on 2026-12-30). This is how
+The assembly sources come to 2211 instructions in 154 places (counted on 2026-12-31). This is how
 they get into a release:
 
 ```mermaid
