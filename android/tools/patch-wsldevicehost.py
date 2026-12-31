@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # WSA-Next © 2026 Marek Wesołowski - wesmar
-# Fixes three faults of Microsoft's wsldevicehost.dll (WSA 2407, x64 and ARM64) that stop Android's
+# Fixes four faults of Microsoft's wsldevicehost.dll (WSA 2407, x64 and ARM64) that stop Android's
 # picture and network or damage files. Patches the file in place.
 #
 # The library runs the VM's virtio devices: in WsaClient the graphics card, in a DllHost COM
@@ -77,6 +77,18 @@
 #     answers for the gateway itself, and Windows makes the connections. wslcore.dll always writes
 #     client_ip before gateway_ip, so the two can be compared here.
 #
+# 4. A bad position in a file list ends the DllHost
+#
+# To read on in a directory, Android sends the position the last answer ended with. LxFile::read_dir
+# writes "." and ".." for the positions 0 and 1 and then asserts that the position is at least 2
+# (lxutil\src\windows\mod.rs:1425). A negative one fails that, and a failed assertion ends the
+# process: Android's network and every share are gone until WSA starts again, for one request.
+# A dump of 2026-12-16 has it: the position there is an address of Android's kernel, most likely
+# from an answer that had gone into old pages, see 2.
+#
+# Such a request gets EINVAL now, the way every other error leaves this function. No position the
+# device hands out is negative, so nothing else changes.
+#
 # Usage: patch-wsldevicehost.py <wsldevicehost.dll>
 # A file this script already patched is left as it is; any other file (another WSA version) stops
 # with an error, so that a new package is looked at before it ships.
@@ -92,6 +104,7 @@ CODE_X64 = {
     0x1FFC4: "ba80000000",      # mov edx, 0x80
     0x21B0F: "0f84e4000000",    # je 0x21bf9
     0x2BB40: "554889e55d",      # push rbp / mov rbp, rsp / pop rbp (jmp DebugBreak)
+    0xD0796: "488d0de3c40800",  # lea rcx, the text of the assertion
     0xE7C3A: "89412ce93e020000",  # mov [rcx+0x2c], eax / jmp 0xe7e80
     0xE7EE4: "48b900ffffffffffff004821c848c1e808488b4d58483b4d600f8533040000",
     0xEAAC2: "cc" * 14,         # between two functions
@@ -102,6 +115,7 @@ CODE_ARM64 = {
     0x2350C: "680700b4",        # cbz x8, 0x235f8
     0x2D2E0: "fd7bbfa9",        # stp x29, x30, [sp, #-16]! (b DebugBreak)
     0x30620: "fd7bbfa9",
+    0xD46A4: "600400f000400191",  # adrp / add x0, the text of the assertion
     0xEC628: "282d00b96f000014",  # str w8, [x9, #0x2c] / b 0xec7e8
     0xEC84C: "09fd60d3ea0b40f948a103b8497d0079",  # lsr / ldr / stur / strh
     0x122768: "00" * 24,        # between two functions
@@ -121,13 +135,13 @@ KNOWN = {
     # x64, MicrosoftCorporationII.WindowsSubsystemForAndroid 2407.40000.4.0
     "baff0e2654817db224e00268e1b2e637871901678fcedadfb79b164ce0462544": (
         "x64",
-        "92c5836abbbe7392158a4508a7317da49c7bca6edb45268dff6cbafc0221d544",
+        "508070c16bb0865071e692d041bbf40ee569c319be14f38fb6c588059c3b6a51",
         lambda: code("wsldevicehost-x64.S", "x86_64", CODE_X64),
     ),
     # ARM64, the same version
     "72447f6cdbde34e9f9767ed45aa78c2d3d6f5d0b4089e4389c73c5cf68d86cc4": (
         "ARM64",
-        "57196b7edd12247e0fa2042c0ac74e75ad8cf5fa97a31ab1a90e7f8253460aa1",
+        "7c187d0b47f362ea5b9e313e14f09a3f7afb113bd0e4900099c3bf3e6611716a",
         lambda: code("wsldevicehost-arm64.S", "aarch64", CODE_ARM64),
     ),
 }
@@ -174,7 +188,7 @@ def main() -> int:
         print(f"wsldevicehost: unexpected result {after}", file=sys.stderr)
         return 1
     open(path, "wb").write(result)
-    print(f"wsldevicehost: {path} patched ({arch}: no stale windows into guest memory, virtiofs corruption no longer ends the device host, network behind a TUN adapter)")
+    print(f"wsldevicehost: {path} patched ({arch}: no stale windows into guest memory, a bad virtiofs request no longer ends the device host, network behind a TUN adapter)")
     return 0
 
 

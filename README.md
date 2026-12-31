@@ -939,6 +939,11 @@ The Windows part of WSA-Next's releases now carries that DLL with the callback r
 SHA-256 before and after). A request the device cannot read is then dropped as Microsoft's code
 intends, and the network and the shares keep running.
 
+A request for a file list could end the DllHost as well. To read on in a folder, Android sends the
+position the last answer ended with, and the DLL asserts that it is not negative. A failed assertion
+ends the process. I found it in a dump of my own while I looked into #331. Such a request gets an
+error back since 15.0.20261231, like any other request that cannot be served.
+
 #### The picture and the network no longer freeze, and shared files stay whole
 
 Why there were requests nobody could read took longer to find. The same DLL runs Android's graphics
@@ -1787,8 +1792,8 @@ android/                      everything that builds the Android images
                               room for translated code outside the 1 GB window (#323)
     patch-wsldevicehost.py    WSA's device host no longer looks at memory Android has given back,
                               which froze picture and network and damaged files, no longer ends
-                              itself on a virtiofs request it cannot read, and gives Android a
-                              network behind a TUN proxy or VPN (#330)
+                              itself on a virtiofs request it cannot read or serve, and gives
+                              Android a network behind a TUN proxy or VPN (#330)
     patch-libstagefrighthw.py  x64 OMX HEVC: native chroma layout and coded size (#186, #187)
     patch-wsacodecs.py        hardware video keeps its full picture when its size changes (#189),
                               interlaced TV no longer stops Android (#287)
@@ -2009,10 +2014,10 @@ in [android/tools/asm](android/tools/asm), with comments, so you can read what g
 | WSA's 32-bit video decoder | `libstagefrighthw.so`: i386 assembly | 218 instructions in 13 places |
 | WSA's codecs on Windows | `WSACodecs.dll`: x86_64 assembly | 52 instructions in 2 places |
 | WSA's graphics host | `gfxstream_backend.dll`: x86_64 and ARM64 assembly, a few shader words, one feature name | 144 instructions in 14 places on x64, 106 in 10 on ARM64 |
-| WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 19 instructions in 7 places on x64, 19 in 8 on ARM64 |
+| WSA's device host | `wsldevicehost.dll`: x86_64 and ARM64 assembly | 21 instructions in 8 places on x64, 21 in 9 on ARM64 |
 | WSA's own program | `WsaClient.exe`: x86_64 and ARM64 assembly | 212 instructions in 14 places on x64, 201 in 21 on ARM64 |
 
-The assembly sources come to 2211 instructions in 154 places (counted on 2026-12-31). This is how
+The assembly sources come to 2215 instructions in 156 places (counted on 2026-12-31). This is how
 they get into a release:
 
 ```mermaid

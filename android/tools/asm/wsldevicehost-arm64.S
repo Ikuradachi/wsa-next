@@ -22,6 +22,14 @@
     ret
     end_patch
 
+/* 4. LxFile::read_dir: a position below 2 after . and .. were written, which only a negative one is */
+    symbol  read_dir_error, 0xd4600     /* gives back the error in w23, the lock and the buffer */
+
+    patch   0xd46a4
+    mov     w23, #22                    /* EINVAL. Was the assertion that ends the process. */
+    b       read_dir_error
+    end_patch
+
 /* 3. NetConsomme's options. x9 or x10 points to them: +0x2c gateway, +0x30 the PC's address
    (network byte order), +0x3a its hardware address. */
     symbol  next_option, 0xec7e8
