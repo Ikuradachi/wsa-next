@@ -13,7 +13,7 @@ When reporting a problem, `WSA-Next.exe status` shows both versions. Until 1.0 e
 
 With Android `15.0.20261231`.
 
-- **One version for every PC again** - 0.6.7 was for Windows on ARM only. x64, Windows on ARM and Windows 10 now have the same number, and so does the Android image. The Windows app is the same as in 0.6.7, what changed is in the image below.
+- **One version for every PC again** - 0.6.7 was for Windows on ARM only, x64 and Windows 10 stayed at 0.6.6. The fourth number is there on purpose, to line the builds up: the program has the same source code as 0.6.7, built again for x64, Windows on ARM and Windows 10. All three now have one program version and one Android image number, and the next version starts from there for all of them. WSA-Next compares all four numbers when it looks for an update, so 0.6.6 and 0.6.7 both get this one. Windows Installer uses only the first three, so the list of installed apps in Windows shows 0.6.7. What changed is in the image below.
 
 ### 0.6.7 (2026-12-30)
 
