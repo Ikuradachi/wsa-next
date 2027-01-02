@@ -76,7 +76,12 @@ private:
             while (m_pos < m_s.size() && std::iswdigit(m_s[m_pos])) ++m_pos;
             return m_pos > from;
         };
-        if (!digits()) return Error(L"digit expected");
+        if (m_pos < m_s.size() && m_s[m_pos] == L'0') {
+            ++m_pos;  // RFC 8259: the integer part is a single zero or starts with 1-9
+            if (m_pos < m_s.size() && std::iswdigit(m_s[m_pos])) return Error(L"leading zero in a number");
+        } else if (!digits()) {
+            return Error(L"digit expected");
+        }
         if (m_pos < m_s.size() && m_s[m_pos] == L'.') {
             ++m_pos;
             if (!digits()) return Error(L"digit expected");
